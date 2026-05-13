@@ -1,0 +1,11 @@
+[project]
+name = "round2-full-mock-interview"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pytest>=7.0",
+]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py"]
+addopts = "-q"

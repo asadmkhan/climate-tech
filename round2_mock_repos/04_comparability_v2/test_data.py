@@ -1,0 +1,242 @@
+from datetime import date
+
+from models import (
+    ComparabilityBlocker,
+    ComparabilityResult,
+    ComparabilityWarning,
+    ProductEPD,
+)
+
+
+REFERENCE_DATE = date(2026, 5, 5)
+
+BASE_PRODUCT = ProductEPD(
+    id="base-001",
+    name="Base Ready-Mix Concrete",
+    category="concrete",
+    intended_use="structural concrete",
+    declared_unit="m3",
+    gwp=120.0,
+    valid_until=date(2028, 12, 31),
+    reference_year=2023,
+    region="DE",
+    pcr="PCR-CONCRETE-2021",
+    stages=frozenset({"A1-A3", "A4"}),
+)
+
+MIXED_CANDIDATES = [
+    ProductEPD(
+        id="cand-001",
+        name="Regional Concrete A",
+        category=" Concrete ",
+        intended_use="Structural Concrete",
+        declared_unit="m3",
+        gwp=132.0,
+        valid_until=date(2028, 6, 30),
+        reference_year=2022,
+        region="DE",
+        pcr="PCR-CONCRETE-2021",
+        stages=frozenset({"A1-A3", "A4"}),
+    ),
+    ProductEPD(
+        id="cand-002",
+        name="EU Concrete Different PCR",
+        category="concrete",
+        intended_use="structural concrete",
+        declared_unit="m3",
+        gwp=165.0,
+        valid_until=date(2027, 1, 1),
+        reference_year=2016,
+        region="EU",
+        pcr="PCR-CONCRETE-2018",
+        stages=frozenset({"A1-A3", "A4", "A5"}),
+    ),
+    ProductEPD(
+        id="cand-003",
+        name="Insulation Board",
+        category="insulation",
+        intended_use="thermal insulation",
+        declared_unit="m2",
+        gwp=25.0,
+        valid_until=date(2029, 1, 1),
+        reference_year=2024,
+        region="DE",
+        pcr="PCR-INSULATION-2022",
+        stages=frozenset({"A1-A3"}),
+    ),
+    ProductEPD(
+        id="cand-004",
+        name="Concrete Per Square Meter",
+        category="concrete",
+        intended_use="structural concrete",
+        declared_unit="m2",
+        gwp=90.0,
+        valid_until=date(2028, 1, 1),
+        reference_year=2023,
+        region="DE",
+        pcr="PCR-CONCRETE-2021",
+        stages=frozenset({"A1-A3"}),
+    ),
+    ProductEPD(
+        id="cand-005",
+        name="Expired Concrete",
+        category="concrete",
+        intended_use="structural concrete",
+        declared_unit="m3",
+        gwp=118.0,
+        valid_until=date(2026, 5, 4),
+        reference_year=2022,
+        region="DE",
+        pcr="PCR-CONCRETE-2021",
+        stages=frozenset({"A1-A3"}),
+    ),
+    ProductEPD(
+        id="cand-006",
+        name="Concrete Missing GWP",
+        category="concrete",
+        intended_use="structural concrete",
+        declared_unit="m3",
+        gwp=None,
+        valid_until=date(2028, 1, 1),
+        reference_year=2023,
+        region="DE",
+        pcr="PCR-CONCRETE-2021",
+        stages=frozenset({"A1-A3"}),
+    ),
+    ProductEPD(
+        id="cand-007",
+        name="Concrete Without A1-A3",
+        category="concrete",
+        intended_use="structural concrete",
+        declared_unit="m3",
+        gwp=111.0,
+        valid_until=date(2028, 1, 1),
+        reference_year=2023,
+        region="DE",
+        pcr="PCR-CONCRETE-2021",
+        stages=frozenset({"A4"}),
+    ),
+]
+
+EXPECTED_MIXED_RESULTS = [
+    ComparabilityResult(
+        candidate_id="cand-001",
+        candidate_name="Regional Concrete A",
+        is_comparable=True,
+        score=99,
+        blockers=[],
+        warnings=[],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-002",
+        candidate_name="EU Concrete Different PCR",
+        is_comparable=True,
+        score=67,
+        blockers=[],
+        warnings=[
+            ComparabilityWarning.DIFFERENT_REGION,
+            ComparabilityWarning.DIFFERENT_PCR,
+            ComparabilityWarning.OLD_REFERENCE_YEAR,
+            ComparabilityWarning.STAGE_SCOPE_DIFFERS,
+        ],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-003",
+        candidate_name="Insulation Board",
+        is_comparable=False,
+        score=0,
+        blockers=[
+            ComparabilityBlocker.CATEGORY_MISMATCH,
+            ComparabilityBlocker.INTENDED_USE_MISMATCH,
+            ComparabilityBlocker.DECLARED_UNIT_INCOMPATIBLE,
+        ],
+        warnings=[],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-004",
+        candidate_name="Concrete Per Square Meter",
+        is_comparable=False,
+        score=0,
+        blockers=[ComparabilityBlocker.DECLARED_UNIT_INCOMPATIBLE],
+        warnings=[],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-005",
+        candidate_name="Expired Concrete",
+        is_comparable=False,
+        score=0,
+        blockers=[ComparabilityBlocker.EXPIRED_EPD],
+        warnings=[],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-006",
+        candidate_name="Concrete Missing GWP",
+        is_comparable=False,
+        score=0,
+        blockers=[ComparabilityBlocker.MISSING_GWP],
+        warnings=[],
+    ),
+    ComparabilityResult(
+        candidate_id="cand-007",
+        candidate_name="Concrete Without A1-A3",
+        is_comparable=False,
+        score=0,
+        blockers=[ComparabilityBlocker.MISSING_REQUIRED_STAGE],
+        warnings=[],
+    ),
+]
+
+CASES: list[
+    tuple[
+        str,
+        ProductEPD,
+        list[ProductEPD],
+        date,
+        list[ComparabilityResult],
+    ]
+] = [
+    (
+        "mixed candidates return explainable comparability results",
+        BASE_PRODUCT,
+        MIXED_CANDIDATES,
+        REFERENCE_DATE,
+        EXPECTED_MIXED_RESULTS,
+    ),
+    (
+        "empty candidates return empty results",
+        BASE_PRODUCT,
+        [],
+        REFERENCE_DATE,
+        [],
+    ),
+    (
+        "valid on reference date is not expired",
+        BASE_PRODUCT,
+        [
+            ProductEPD(
+                id="cand-valid-today",
+                name="Valid Today Concrete",
+                category="concrete",
+                intended_use="structural concrete",
+                declared_unit="m3",
+                gwp=120.0,
+                valid_until=REFERENCE_DATE,
+                reference_year=2023,
+                region="DE",
+                pcr="PCR-CONCRETE-2021",
+                stages=frozenset({"A1-A3"}),
+            )
+        ],
+        REFERENCE_DATE,
+        [
+            ComparabilityResult(
+                candidate_id="cand-valid-today",
+                candidate_name="Valid Today Concrete",
+                is_comparable=True,
+                score=95,
+                blockers=[],
+                warnings=[ComparabilityWarning.STAGE_SCOPE_DIFFERS],
+            )
+        ],
+    ),
+]
